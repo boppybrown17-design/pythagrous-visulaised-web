@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pythagorean Theorem Visualizer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #111;
+      color: #fff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 2rem 1rem;
+    }
+
+    main {
+      width: min(100%, 800px);
+    }
+
+    h1 {
+      margin: 0 0 1rem;
+      font-size: clamp(1.25rem, 4vw, 1.75rem);
+    }
+
+    .visualizer {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #000;
+      border: 1px solid #333;
+      outline: none;
+    }
+
+    .visualizer:focus-visible {
+      outline: 2px solid #00bcd4;
+      outline-offset: 3px;
+    }
+
+    .help,
+    #status {
+      color: #bbb;
+      line-height: 1.5;
+    }
+
+    #status {
+      min-height: 1.5em;
+      color: #00bcd4;
+    }
+
+    .corner-mark {
+      position: fixed;
+      top: 0.5rem;
+      right: 0.5rem;
+      width: 140px;
+      height: 98px;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgODAgNTYiIHdpZHRoPSIxNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgb3BhY2l0eT0iMC4yNSI+PHBhdGggZD0iTTI2IDM2IEwzNyAxNSBMNDYgMzYgWiBNMjQgMTQgTDQ2IDM5IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMGJjZDQiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48dGV4dCB4PSI0MCIgeT0iNTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iNiIgZm9udC1mYW1pbHk9Im1vbm9zcGFjZSIgZmlsbD0iIzAwYmNkNCI+TWFkZSB3aXRoIENvZGVQZW48L3RleHQ+PC9zdmc+");
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: top right;
+    }
+
+    @media (max-width: 520px) {
+      .corner-mark {
+        width: 100px;
+        height: 70px;
+      }
+
+      body {
+        padding-top: 5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="corner-mark" aria-hidden="true"></div>
+  <main>
+    <h1>Pythagorean Theorem Visualizer</h1>
+    <svg class="visualizer" viewBox="0 0 800 600" role="img" aria-label="Right triangle calculator. Type side lengths and press Enter to calculate the missing side." tabindex="0">
+      <rect width="800" height="600" fill="#000"></rect>
+      <polygon points="100,500 500,500 500,100" fill="#fff"></polygon>
+      <g fill="#fff" font-family="system-ui, sans-serif">
+        <text id="side-a" x="530" y="300" font-size="70"></text>
+        <text id="side-b" x="280" y="550" font-size="70"></text>
+        <text id="side-c" x="200" y="240" font-size="70"></text>
+        <text id="summary-a" x="570" y="100" font-size="50"></text>
+        <text id="summary-b" x="570" y="160" font-size="50"></text>
+        <text id="summary-c" x="570" y="220" font-size="50"></text>
+        <text id="current-input" x="100" y="60" font-size="60"></text>
+      </g>
+    </svg>
+    <p class="help">Type a side length and press Enter. Enter <kbd>ca</kbd> or <kbd>cb</kbd> to choose the hypotenuse and a leg; use <kbd>→</kbd> to clear and <kbd>Backspace</kbd> to edit.</p>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    const sides = { a: "", b: "", c: "" };
+    let input = "";
+    let mode = "ab";
+
+    const labels = {
+      a: document.querySelector("#side-a"),
+      b: document.querySelector("#side-b"),
+      c: document.querySelector("#side-c"),
+      summaryA: document.querySelector("#summary-a"),
+      summaryB: document.querySelector("#summary-b"),
+      summaryC: document.querySelector("#summary-c"),
+      input: document.querySelector("#current-input")
+    };
+    const status = document.querySelector("#status");
+
+    function format(value) {
+      return Number.isInteger(value) ? String(value) : Number(value.toPrecision(8)).toString();
+    }
+
+    function render() {
+      labels.a.textContent = `a=${sides.a}`;
+      labels.b.textContent = `b=${sides.b}`;
+      labels.c.textContent = `c=${sides.c}`;
+      labels.summaryA.textContent = `a=${sides.a}`;
+      labels.summaryB.textContent = `b=${sides.b}`;
+      labels.summaryC.textContent = `c=${sides.c}`;
+      labels.input.textContent = input;
+    }
+
+    function readLength(value) {
+      if (value.trim() === "") return null;
+      const length = Number(value);
+      return Number.isFinite(length) && length > 0 ? length : null;
+    }
+
+    function calculateMissingSide(target, first, second, subtract = false) {
+      const one = readLength(sides[first]);
+      const two = readLength(sides[second]);
+      if (one === null || two === null) {
+        status.textContent = "Enter positive numbers for both known sides.";
+        return false;
+      }
+
+      const squared = subtract ? one ** 2 - two ** 2 : one ** 2 + two ** 2;
+      if (squared <= 0) {
+        status.textContent = "The hypotenuse must be longer than the known leg.";
+        return false;
+      }
+
+      sides[target] = format(Math.sqrt(squared));
+      status.textContent = "";
+      return true;
+    }
+
+    function submitInput() {
+      if (input === "ab") {
+        mode = "";
+        input = "";
+      } else if (input === "ca") {
+        mode = "ca";
+        input = "";
+      } else if (input === "cb") {
+        mode = "cb";
+        input = "";
+      } else if (mode === "ca") {
+        if (sides.c === "") {
+          sides.c = input;
+          input = "";
+        } else if (sides.a === "") {
+          sides.a = input;
+          input = "";
+          if (calculateMissingSide("b", "c", "a", true)) mode = "";
+        }
+      } else if (mode === "cb") {
+        if (sides.c === "") {
+          sides.c = input;
+          input = "";
+        } else if (sides.b === "") {
+          sides.b = input;
+          input = "";
+          if (calculateMissingSide("a", "c", "b", true)) mode = "";
+        }
+      } else if (sides.a === "") {
+        sides.a = input;
+        input = "";
+      } else {
+        sides.b = input;
+        input = "";
+        if (calculateMissingSide("c", "a", "b")) mode = "";
+      }
+      render();
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submitInput();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        sides.a = "";
+        sides.b = "";
+        sides.c = "";
+        input = "";
+        mode = "";
+        status.textContent = "";
+        render();
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        input = input.slice(0, -1);
+        render();
+      } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        input += event.key;
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
